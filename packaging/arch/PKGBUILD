@@ -1,0 +1,56 @@
+# Bauen und installieren:  cd packaging/arch && makepkg -si
+# Liegt bewusst in einem Unterordner: makepkg legt neben dem PKGBUILD einen eigenen Ordner «src» an.
+pkgname=netdoku
+pkgver=1.11.0 # gleich wie in package.json
+pkgrel=1
+pkgdesc='Lokale Netzwerk-Dokumentation: VLANs, IP-Adressen, Geräte und Dienste'
+arch=('any')
+url='https://github.com/Memurame/netdoku'
+license=('MIT')
+depends=('electron' 'nmap')
+makedepends=('npm' 'librsvg')
+
+prepare() {
+  rm -rf "$srcdir/app"
+  mkdir "$srcdir/app"
+  cd "$startdir/../.."
+  cp -r package.json package-lock.json index.html vite.config.js src public electron test "$srcdir/app/"
+}
+
+build() {
+  cd "$srcdir/app"
+  npm ci --no-audit --no-fund --cache "$srcdir/npm-cache"
+  npm run build
+}
+
+check() {
+  cd "$srcdir/app"
+  npm test
+}
+
+package() {
+  cd "$srcdir/app"
+  local app="$pkgdir/usr/lib/netdoku" icons="$pkgdir/usr/share/icons/hicolor"
+  install -d "$app"
+  cp -r package.json dist electron "$app/"
+  rsvg-convert -w 256 -h 256 public/icon.svg -o "$app/icon.png"
+  install -Dm644 public/icon.svg "$icons/scalable/apps/netdoku.svg"
+  install -Dm644 "$app/icon.png" "$icons/256x256/apps/netdoku.png"
+  install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/netdoku/LICENSE"
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/netdoku" <<'EOF'
+#!/bin/sh
+exec electron /usr/lib/netdoku --ozone-platform-hint=auto "$@"
+EOF
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/netdoku.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=NetDoku
+GenericName=Netzwerk-Dokumentation
+Comment=VLANs, IP-Adressen und Geräte dokumentieren
+Exec=netdoku
+Icon=netdoku
+StartupWMClass=netdoku
+Categories=Network;
+Keywords=Netzwerk;VLAN;IP;Server;
+EOF
+}

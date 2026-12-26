@@ -1,0 +1,4 @@
+node_modules/
+dist/
+packaging/arch/*/
+packaging/arch/*.pkg.tar.*
